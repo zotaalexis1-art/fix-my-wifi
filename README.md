@@ -1,3 +1,3 @@
 # fix-my-wifi
 
-Application source for Cloudflare Workers.
+Cloudflare Worker source.
