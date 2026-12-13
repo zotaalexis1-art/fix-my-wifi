@@ -929,8 +929,11 @@ h1 em {color:#86f0d8;font-style:normal}
   }
   function progress(ratio) {el('ringProgress').style.strokeDashoffset = 565.48*(1-ratio);}
   async function run() {
+    state.run?.abort();
     const controller = new AbortController();
     state.run = controller;
+    state.ready = false;
+    progress(0);
     button.disabled = true;
     button.textContent = 'Testing…';
     el('wifiSpinner').hidden = false;
@@ -956,6 +959,10 @@ h1 em {color:#86f0d8;font-style:normal}
           const {done,value} = await stream.read();
           if(done) break;
           received += value.byteLength;
+          if(received > bytes) {
+            await stream.cancel();
+            throw Error('Unexpected measurement payload');
+          }
           if(state.run===controller && bytes>128) progress(.5+.45*Math.min(received/bytes,1));
         }
         if(received!==bytes) throw Error('Incomplete measurement'+(expected?' ('+expected+')':''));
@@ -991,11 +998,15 @@ h1 em {color:#86f0d8;font-style:normal}
       if(state.run!==controller) return;
       el('retryBanner').classList.add('visible');
       el('retryBanner').querySelector('.retry-text').textContent = 'The measurement did not finish. Check your Wi-Fi connection and retry in the same spot.';
-      button.textContent = 'Test interrupted';
+      button.textContent = 'Retry test';
+      button.disabled = false;
       set('testInstruction','Stay here and retry the test.');
     } finally {
       clearTimeout(timeout);
-      if(state.run===controller) el('wifiSpinner').hidden = true;
+      if(state.run===controller) {
+        state.run = null;
+        el('wifiSpinner').hidden = true;
+      }
     }
   }
   function compare(a,b,ids) {
